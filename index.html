@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>杭州北车辆段铁路货车编组规则演示（试运行）</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#2563eb',
+                        danger: '#dc2626',
+                        success: '#059669',
+                        warning: '#d97706',
+                    },
+                    animation: {
+                        shake: 'shake 0.5s cubic-bezier(.36,.07,.19,.97) both',
+                    },
+                    keyframes: {
+                        shake: {
+                            '10%, 90%': { transform: 'translate3d(-1px, 0, 0)' },
+                            '20%, 80%': { transform: 'translate3d(2px, 0, 0)' },
+                            '30%, 50%, 70%': { transform: 'translate3d(-4px, 0, 0)' },
+                            '40%, 60%': { transform: 'translate3d(4px, 0, 0)' }
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .train-car { @apply cursor-grab transition-all duration-200 hover:scale-105; }
+            .train-placed { @apply cursor-move; }
+            .track-base { @apply bg-gray-200 h-28 rounded-lg relative overflow-hidden; }
+            .track-base::before { content:''; @apply absolute top-1/2 left-0 right-0 h-1 bg-gray-500 -translate-y-1/2; }
+            .track-base::after { content:''; @apply absolute top-1/2 left-0 right-0 h-8 bg-gray-300 -translate-y-1/2 opacity-40; }
+            .rule-card { @apply bg-white p-4 rounded-lg shadow border-l-4 border-gray-300 transition-all; }
+            .rule-error { @apply border-danger bg-red-50; }
+            .rule-pass { @apply border-success bg-green-50; }
+            .car-tooltip { @apply invisible absolute z-20 bottom-full left-1/2 -translate-x-1/2 mb-2 bg-gray-800 text-white text-xs px-2 py-1 rounded opacity-0 transition-opacity whitespace-nowrap; }
+            .has-tip:hover .car-tooltip { @apply visible opacity-100; }
+            .locomotive { @apply flex-shrink-0 w-20 h-full flex items-center; }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen">
+    <div class="container mx-auto px-4 py-6 max-w-7xl">
+        <header class="text-center mb-6">
+            <h1 class="text-3xl font-bold text-gray-800">杭州北车辆段铁路货车编组规则演示（试运行）</h1>
+            <p class="text-gray-600 mt-2">拖拽车辆完成编组练习 | 职教科&淮南运用车间联合制作</p>
+        </header>
+
+        <div class="flex flex-col lg:flex-row gap-6">
+            <!-- 左侧：车辆选择区 + 功能按钮 -->
+            <div class="lg:w-1/4 bg-white rounded-xl shadow p-5">
+                <h2 class="text-xl font-semibold mb-4 border-b pb-2">车辆简图</h2>
+                <div class="grid grid-cols-2 gap-4 mb-6" id="carLib">
+                    <!-- 1.敞车 -->
+                    <div class="train-car has-tip relative p-2 border rounded hover:bg-gray-50" data-type="open">
+                        <svg viewBox="0 0 80 50" class="w-full">
+                            <rect x="5" y="10" width="70" height="30" fill="#b45309" stroke="#000" stroke-width="1.5"/>
+                            <line x1="15" y1="10" x2="15" y2="40" stroke="#000" stroke-width="1"/>
+                            <line x1="30" y1="10" x2="30" y2="40" stroke="#000" stroke-width="1"/>
+                            <line x1="45" y1="10" x2="45" y2="40" stroke="#000" stroke-width="1"/>
+                            <line x1="60" y1="10" x2="60" y2="40" stroke="#000" stroke-width="1"/>
+                            <circle cx="18" cy="45" r="3" fill="#333"/>
+                            <circle cx="62" cy="45" r="3" fill="#333"/>
+                        </svg>
+                        <p class="text-center text-sm font-medium mt-1">敞车</p>
+                        <div class="car-tooltip">通用散装货物货车</div>
+                    </div>
+                    <!-- 2.篷车 -->
+                    <div class="train-car has-tip relative p-2 border rounded hover:bg-gray-50" data-type="covered">
+                        <svg viewBox="0 0 80 50" class="w-full">
+                            <rect x="5" y="15" width="70" height="25" fill="#1e40af" stroke="#000" stroke-width="1.5"/>
+                            <path d="M3 15 L40 5 L77 15" fill="#3b82f6" stroke="#000" stroke-width="1.5"/>
+                            <circle cx="18" cy="45" r="3" fill="#333"/>
+                            <circle cx="62" cy="45" r="3" fill="#333"/>
+                        </svg>
+                        <p class="text-center text-sm font-medium mt-1">篷车</p>
+                        <div class="car-tooltip">防雨密闭货运车辆</div>
+                    </div>
+                    <!-- 3.平板车（含人力制动机标识） -->
+                    <div class="train-car has-tip relative p-2 border rounded hover:bg-gray-50" data-type="flat">
+                        <svg viewBox="0 0 80 50" class="w-full">
+                            <rect x="5" y="22" width="70" height="10" fill="#44403c" stroke="#000" stroke-width="1.5"/>
+                            <rect x="2" y="18" width="6" height="18" fill="#78716c" stroke="#000"/>
+                            <text x="3" y="12" font-size="6" fill="red">制</text>
+                            <circle cx="18" cy="45" r="3" fill="#333"/>
+                            <circle cx="62" cy="45" r="3" fill="#333"/>
+                        </svg>
+                        <p class="text-center text-sm font-medium mt-1">平板车</p>
+                        <div class="car-tooltip">平车/平集共用车（带人力制动机）</div>
+                    </div>
+                    <!-- 4.客车（含车钩、铁风挡标识） -->
+                    <div class="train-car has-tip relative p-2 border rounded hover:bg-gray-50" data-type="passenger">
+                        <svg viewBox="0 0 80 50" class="w-full">
+                            <rect x="5" y="12" width="70" height="26" fill="#16a34a" stroke="#000" stroke-width="1.5"/>
+                            <rect x="0" y="14" width="5" height="22" fill="#22c55e" stroke="#000"/>
+                            <text x="1" y="8" font-size="5" fill="#000">风挡</text>
+                            <rect x="75" y="14" width="5" height="22" fill="#22c55e" stroke="#000"/>
+                            <rect x="12" y="18" width="8" height="8" fill="#fff" stroke="#000"/>
+                            <rect x="28" y="18" width="8" height="8" fill="#fff" stroke="#000"/>
+                            <rect x="44" y="18" width="8" height="8" fill="#fff" stroke="#000"/>
+                            <rect x="60" y="18" width="8" height="8" fill="#fff" stroke="#000"/>
+                            <circle cx="18" cy="45" r="3" fill="#333"/>
+                            <circle cx="62" cy="45" r="3" fill="#333"/>
+                        </svg>
+                        <p class="text-center text-sm font-medium mt-1">客车</p>
+                        <div class="car-tooltip">客运车辆（含密接车钩/铁风挡）</div>
+                    </div>
+                    <!-- 5.罐车（含蜜蜂车、农药车、生石灰车复用标记） -->
+                    <div class="train-car has-tip relative p-2 border rounded hover:bg-gray-50" data-type="tank">
+                        <svg viewBox="0 0 80 50" class="w-full">
+                            <ellipse cx="40" cy="25" rx="35" ry="12" fill="#9333ea" stroke="#000" stroke-width="1.5"/>
+                            <rect x="35" y="8" width="10" height="6" fill="#6b21a8" stroke="#000"/>
+                            <circle cx="18" cy="45" r="3" fill="#333"/>
+                            <circle cx="62" cy="45" r="3" fill="#333"/>
+                        </svg>
+                        <p class="text-center text-sm font-medium mt-1">罐车</p>
+                        <div class="car-tooltip">可模拟：蜜蜂车/G丰农药车/生石灰车/关门车</div>
+                    </div>
+                </div>
+
+                <!-- 附加属性选择（用于模拟特殊车辆） -->
+                <div class="mb-6">
+                    <h3 class="text-sm font-semibold mb-2">车辆附加属性（拖拽前选择）</h3>
+                    <select id="carAttr" class="w-full border rounded p-2 text-sm">
+                        <option value="normal">普通车辆（默认）</option>
+                        <option value="bee">蜜蜂车</option>
+                        <option value="pesticide">G丰农药车</option>
+                        <option value="lime">生石灰车</option>
+                        <option value="closedBrake">关门车</option>
+                        <option value="military">TK系列军用自备车</option>
+                    </select>
+                </div>
+
+                <!-- 功能按钮 -->
+                <div class="flex flex-col gap-3">
+                    <button id="btnClear" class="bg-gray-200 hover:bg-gray-300 py-2 rounded font-medium">
+                        <i class="fa fa-trash mr-1"></i> 清空轨道
+                    </button>
+                    <button id="btnCheck" class="bg-primary text-white hover:bg-blue-700 py-2 rounded font-medium">
+                        <i class="fa fa-check-circle mr-1"></i> 检查编组规则
+                    </button>
+                    <button id="btnRandom" class="bg-warning text-white hover:bg-amber-700 py-2 rounded font-medium">
+                        <i class="fa fa-random mr-1"></i> 随机生成列车
+                    </button>
+                </div>
+            </div>
+
+            <!-- 右侧：编组轨道 + 8条违编规则 -->
+            <div class="lg:w-3/4 flex flex-col gap-5">
+                <!-- 编组轨道区域（左侧已添加火车头简笔画） -->
+                <div class="bg-white rounded-xl shadow p-5">
+                    <div class="flex justify-between items-center mb-3">
+                        <h2 class="text-xl font-semibold">列车编组轨道</h2>
+                        <div class="text-sm">当前车辆：<span id="carNum" class="font-bold">0</span> 辆</div>
+                    </div>
+                    <div id="trackBox" class="track-base">
+                        <div id="trainWrap" class="flex items-center h-full pl-2 gap-1 relative">
+                            <!-- 固定左侧 简笔画火车头 -->
+                            <div class="locomotive">
+                                <svg viewBox="0 0 90 55" class="w-full h-full">
+                                    <!-- 机车车身 -->
+                                    <rect x="5" y="12" width="75" height="28" fill="#1f2937" stroke="#000" stroke-width="2"/>
+                                    <!-- 前挡风玻璃 -->
+                                    <rect x="12" y="16" width="18" height="14" fill="#60a5fa" stroke="#000"/>
+                                    <!-- 车头烟囱 -->
+                                    <rect x="60" y="4" width="10" height="12" fill="#4b5563" stroke="#000"/>
+                                    <!-- 车灯 -->
+                                    <circle cx="78" cy="26" r="4" fill="#fef08a" stroke="#000"/>
+                                    <!-- 车轮 -->
+                                    <circle cx="22" cy="48" r="5" fill="#111"/>
+                                    <circle cx="45" cy="48" r="5" fill="#111"/>
+                                    <circle cx="68" cy="48" r="5" fill="#111"/>
+                                    <!-- 车钩 -->
+                                    <rect x="0" y="22" width="6" height="8" fill="#333" stroke="#000"/>
+                                </svg>
+                            </div>
+                            <!-- 编组车辆放置区域 -->
+                            <div id="carContainer" class="flex items-center gap-1"></div>
+                        </div>
+                        <div id="emptyTip" class="absolute left-28 top-1/2 -translate-y-1/2 text-gray-400">← 拖拽左侧车辆到此编组</div>
+                    </div>
+                    <div id="statusBar" class="mt-4 text-center py-2 rounded font-medium bg-gray-100">
+                        待检测编组
+                    </div>
+                </div>
+
+                <!-- 8条违编规则展示区 -->
+                <div class="bg-white rounded-xl shadow p-5">
+                    <h2 class="text-xl font-semibold mb-4 border-b pb-2">8项编组违规判定规则</h2>
+                    <div class="space-y-3" id="ruleList">
+                        <div class="rule-card" id="rule1">
+                            <p class="font-medium">规则1：客车与货车有人力制动机装置端连挂（平车、平集共用车除外）</p>
+                            <p class="text-sm text-gray-500 mt-1">违规：货车制动机端直接连挂客车</p>
+                        </div>
+                        <div class="rule-card" id="rule2">
+                            <p class="font-medium">规则2：蜜蜂车在G丰农药车后部 / 前部隔离不足4辆</p>
+                            <p class="text-sm text-gray-500 mt-1">违规：蜂→药 间隔＜4辆 或 药后直接挂蜜蜂车</p>
+                        </div>
+                        <div class="rule-card" id="rule3">
+                            <p class="font-medium">规则3：蜜蜂车与生石灰车隔离不足2辆，且蜜蜂车位于生石灰车后部</p>
+                            <p class="text-sm text-gray-500 mt-1">违规：石灰车后间隔＜2辆挂蜜蜂车</p>
+                        </div>
+                        <div class="rule-card" id="rule4">
+                            <p class="font-medium">规则4：关门车多项违规（机车后3辆内/尾车/连续关门/占比超6%等）</p>
+                            <p class="text-sm text-gray-500 mt-1">多条件综合判定，任意一条即违规</p>
+                        </div>
+                        <div class="rule-card" id="rule5">
+                            <p class="font-medium">规则5：快速货物班列编入不符合规定车型</p>
+                            <p class="text-sm text-gray-500 mt-1">违规：客车编入快速货物班列</p>
+                        </div>
+                        <div class="rule-card" id="rule6">
+                            <p class="font-medium">规则6：货物列车客车超20辆 / 密接钩客车附挂超10辆 / 其后编挂其他车辆超1辆</p>
+                            <p class="text-sm text-gray-500 mt-1">满足任一条件即为违规</p>
+                        </div>
+                        <div class="rule-card" id="rule7">
+                            <p class="font-medium">规则7：客车与平车/平集共用车制动机端连挂，且制动机处于工作状态</p>
+                            <p class="text-sm text-gray-500 mt-1">违规：平车制动机工作端连挂客车</p>
+                        </div>
+                        <div class="rule-card" id="rule8">
+                            <p class="font-medium">规则8：16/17型车钩货车与车端无“○许”标记、铁风挡未拆除的客车/TK军用自备车连挂</p>
+                            <p class="text-sm text-gray-500 mt-1">违规：车钩/风挡标记不匹配连挂</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 全局数据
+        const carTypeList = { open:"敞车",covered:"篷车",flat:"平板车",passenger:"客车",tank:"罐车" };
+        const attrList = ["normal","bee","pesticide","lime","closedBrake","military"];
+        let trainQueue = []; // 编组队列 {id,type,attr}
+        let dragStartEl = null;
+
+        // DOM
+        const carLib = document.getElementById("carLib");
+        const carContainer = document.getElementById("carContainer");
+        const emptyTip = document.getElementById("emptyTip");
+        const carNum = document.getElementById("carNum");
+        const statusBar = document.getElementById("statusBar");
+        const carAttrSel = document.getElementById("carAttr");
+        const btnClear = document.getElementById("btnClear");
+        const btnCheck = document.getElementById("btnCheck");
+        const btnRandom = document.getElementById("btnRandom");
+        const ruleIds = ["rule1","rule2","rule3","rule4","rule5","rule6","rule7","rule8"];
+
+        // 初始化拖拽
+        function initDrag(){
+            carLib.querySelectorAll(".train-car").forEach(el=>{
+                el.onmousedown = e=>{
+                    const type = el.dataset.type;
+                    const attr = carAttrSel.value;
+                    createTrackCar(type,attr);
+                }
+            })
+        }
+
+        // 在轨道创建车辆
+        function createTrackCar(type,attr){
+            const id = Date.now() + Math.random();
+            trainQueue.push({id,type,attr});
+            renderTrain();
+        }
+
+        // 渲染轨道所有车辆
+        function renderTrain(){
+            carContainer.innerHTML = "";
+            carNum.innerText = trainQueue.length;
+            emptyTip.style.display = trainQueue.length?"none":"block";
+
+            trainQueue.forEach((car,idx)=>{
+                const div = document.createElement("div");
+                div.className = "train-car train-placed relative bg-white border rounded p-1";
+                div.dataset.id = car.id;
+                div.style.width = "70px";
+
+                // 加载对应SVG简图
+                let svgHtml = "";
+                switch(car.type){
+                    case "open":
+                        svgHtml = `<svg viewBox="0 0 80 50"><rect x="5" y="10" width="70" height="30" fill="#b45309" stroke="#000" stroke-width="1.5"/><line x1="15" y1="10" x2="15" y2="40" stroke="#000"/><line x1="30" y1="10" x2="30" y2="40" stroke="#000"/><line x1="45" y1="10" x2="45" y2="40" stroke="#000"/><line x1="60" y1="10" x2="60" y2="40" stroke="#000"/><circle cx="18" cy="45" r="3" fill="#333"/><circle cx="62" cy="45" r="3" fill="#333"/></svg>`;
+                        break;
+                    case "covered":
+                        svgHtml = `<svg viewBox="0 0 80 50"><rect x="5" y="15" width="70" height="25" fill="#1e40af" stroke="#000" stroke-width="1.5"/><path d="M3 15 L40 5 L77 15" fill="#3b82f6" stroke="#000" stroke-width="1.5"/><circle cx="18" cy="45" r="3" fill="#333"/><circle cx="62" cy="45" r="3" fill="#333"/></svg>`;
+                        break;
+                    case "flat":
+                        svgHtml = `<svg viewBox="0 0 80 50"><rect x="5" y="22" width="70" height="10" fill="#44403c" stroke="#000" stroke-width="1.5"/><rect x="2" y="18" width="6" height="18" fill="#78716c" stroke="#000"/><text x="3" y="12" font-size="6" fill="red">制</text><circle cx="18" cy="45" r="3" fill="#333"/><circle cx="62" cy="45" r="3" fill="#333"/></svg>`;
+                        break;
+                    case "passenger":
+                        svgHtml = `<svg viewBox="0 0 80 50"><rect x="5" y="12" width="70" height="26" fill="#16a34a" stroke="#000" stroke-width="1.5"/><rect x="0" y="14" width="5" height="22" fill="#22c55e" stroke="#000"/><text x="1" y="8" font-size="5">风挡</text><rect x="75" y="14" width="5" height="22" fill="#22c55e" stroke="#000"/><rect x="12" y="18" width="8" height="8" fill="#fff" stroke="#000"/><rect x="28" y="18" width="8" height="8" fill="#fff" stroke="#000"/><rect x="44" y="18" width="8" height="8" fill="#fff" stroke="#000"/><rect x="60" y="18" width="8" height="8" fill="#fff" stroke="#000"/><circle cx="18" cy="45" r="3" fill="#333"/><circle cx="62" cy="45" r="3" fill="#333"/></svg>`;
+                        break;
+                    case "tank":
+                        svgHtml = `<svg viewBox="0 0 80 50"><ellipse cx="40" cy="25" rx="35" ry="12" fill="#9333ea" stroke="#000" stroke-width="1.5"/><rect x="35" y="8" width="10" height="6" fill="#6b21a8" stroke="#000"/><circle cx="18" cy="45" r="3" fill="#333"/><circle cx="62" cy="45" r="3" fill="#333"/></svg>`;
+                        break;
+                }
+
+                // 附加属性标签
+                let attrText = "";
+                if(car.attr === "bee") attrText = "<span class='text-xs bg-yellow-200 px-1 rounded'>蜜蜂车</span>";
+                if(car.attr === "pesticide") attrText = "<span class='text-xs bg-red-200 px-1 rounded'>G丰农药车</span>";
+                if(car.attr === "lime") attrText = "<span class='text-xs bg-orange-200 px-1 rounded'>生石灰车</span>";
+                if(car.attr === "closedBrake") attrText = "<span class='text-xs bg-gray-400 text-white px-1 rounded'>关门车</span>";
+                if(car.attr === "military") attrText = "<span class='text-xs bg-blue-200 px-1 rounded'>TK军用车</span>";
+
+                div.innerHTML = `
+                    ${svgHtml}
+                    ${attrText}
+                    <button class="absolute -top-2 -right-2 bg-red-500 text-white w-5 h-5 rounded-full text-xs del-car">×</button>
+                `;
+                carContainer.appendChild(div);
+
+                // 删除车辆
+                div.querySelector(".del-car").onclick = e=>{
+                    e.stopPropagation();
+                    trainQueue = trainQueue.filter(item=>item.id !== car.id);
+                    renderTrain();
+                    resetRules();
+                }
+            })
+        }
+
+        // 重置所有规则样式
+        function resetRules(){
+            ruleIds.forEach(id=>{
+                const el = document.getElementById(id);
+                el.classList.remove("rule-error","rule-pass");
+            })
+            statusBar.className = "mt-4 text-center py-2 rounded font-medium bg-gray-100";
+            statusBar.innerText = "待检测编组";
+        }
+
+        // 核心：8条规则校验逻辑
+        function checkAllRules(){
+            resetRules();
+            const list = trainQueue;
+            const total = list.length;
+            let hasError = false;
+            let ruleErr = [false,false,false,false,false,false,false,false];
+
+            // ========== 规则1 校验 ==========
+            for(let i=0;i<total-1;i++){
+                const curr = list[i];
+                const next = list[i+1];
+                // 货车(非平板)制动机端连挂客车
+                if(curr.type !== "flat" && curr.type !== "passenger" && next.type === "passenger"){
+                    ruleErr[0] = true; break;
+                }
+            }
+
+            // ========== 规则2 校验：蜜蜂车 & G丰农药车 ==========
+            const beeIdx = list.findIndex(x=>x.attr==="bee");
+            const pestIdx = list.findIndex(x=>x.attr==="pesticide");
+            if(beeIdx > -1 && pestIdx > -1){
+                // 蜜蜂车在农药车后部
+                if(beeIdx > pestIdx) ruleErr[1] = true;
+                // 蜜蜂车在前，间隔＜4辆
+                if(beeIdx < pestIdx && (pestIdx - beeIdx) < 4) ruleErr[1] = true;
+            }
+
+            // ========== 规则3 校验：蜜蜂车 & 生石灰车 ==========
+            const limeIdx = list.findIndex(x=>x.attr==="lime");
+            if(beeIdx > -1 && limeIdx > -1){
+                // 蜜蜂车在生石灰车后部 且 间隔＜2辆
+                if(beeIdx > limeIdx && (beeIdx - limeIdx) < 2) ruleErr[2] = true;
+            }
+
+            // ========== 规则4 校验：关门车 ==========
+            const closeBrakeIdx = [];
+            list.forEach((x,i)=>{if(x.attr==="closedBrake") closeBrakeIdx.push(i);});
+            const closeNum = closeBrakeIdx.length;
+            const rate = total>0 ? closeNum / total : 0;
+            let r4 = false;
+            // 1.机车后3辆内(前3位)有关门车
+            if(closeBrakeIdx.some(i=>i<=2)) r4=true;
+            // 2.最后一辆是关门车
+            if(closeBrakeIdx.includes(total-1)) r4=true;
+            // 3.倒数第二、三连续关门
+            if(closeBrakeIdx.includes(total-1) && closeBrakeIdx.includes(total-2)) r4=true;
+            if(closeBrakeIdx.includes(total-2) && closeBrakeIdx.includes(total-3)) r4=true;
+            // 4.关门车连续超过2辆
+            for(let i=2;i<closeBrakeIdx.length;i++){
+                if(closeBrakeIdx[i]-closeBrakeIdx[i-1]===1 && closeBrakeIdx[i-1]-closeBrakeIdx[i-2]===1){
+                    r4=true; break;
+                }
+            }
+            // 5.占比超6%
+            if(rate > 0.06) r4=true;
+            ruleErr[3] = r4;
+
+            // ========== 规则5 校验：快速货列编入非货运车型(客车) ==========
+            if(list.some(x=>x.type==="passenger")) ruleErr[4] = true;
+
+            // ========== 规则6 校验：货物列车客车数量 ==========
+            const passNum = list.filter(x=>x.type==="passenger").length;
+            let r6 = false;
+            // 客车总数超20辆
+            if(passNum > 20) r6=true;
+            // 密接钩客车后挂车辆超1辆（简化：客车后方车辆>1）
+            for(let i=0;i<total;i++){
+                if(list[i].type==="passenger" && (total - 1 - i) > 1){
+                    r6=true; break;
+                }
+            }
+            ruleErr[5] = r6;
+
+            // ========== 规则7 校验：平车制动机端连挂客车 ==========
+            for(let i=0;i<total-1;i++){
+                const curr = list[i];
+                const next = list[i+1];
+                if(curr.type === "flat" && next.type === "passenger"){
+                    ruleErr[6] = true; break;
+                }
+            }
+
+            // ========== 规则8 校验：16/17车钩货车 连挂 客车/TK军用车辆 ==========
+            for(let i=0;i<total-1;i++){
+                const curr = list[i];
+                const next = list[i+1];
+                // 货车 连挂 客车 / TK军用车
+                if(["open","covered","flat","tank"].includes(curr.type) 
+                && (next.type==="passenger" || next.attr==="military")){
+                    ruleErr[7] = true; break;
+                }
+            }
+
+            // 统一渲染结果
+            ruleErr.forEach((isErr,idx)=>{
+                const el = document.getElementById(ruleIds[idx]);
+                if(isErr){
+                    el.classList.add("rule-error");
+                    hasError = true;
+                }else{
+                    el.classList.add("rule-pass");
+                }
+            })
+
+            // 顶部状态条
+            if(hasError){
+                statusBar.className = "mt-4 text-center py-2 rounded font-medium bg-red-100 text-red-700";
+                statusBar.innerText = "编组存在违规，请对照规则修改！";
+            }else{
+                statusBar.className = "mt-4 text-center py-2 rounded font-medium bg-green-100 text-green-700";
+                statusBar.innerText = "编组完全合规！";
+            }
+        }
+
+        // 随机生成列车
+        function randomTrain(){
+            trainQueue = [];
+            const typeArr = ["open","covered","flat","passenger","tank"];
+            const attrArr = ["normal","bee","pesticide","lime","closedBrake","military"];
+            const len = Math.floor(Math.random()*15)+5; // 5~19辆车
+            for(let i=0;i<len;i++){
+                const t = typeArr[Math.floor(Math.random()*typeArr.length)];
+                const a = attrArr[Math.floor(Math.random()*attrArr.length)];
+                trainQueue.push({id:Date.now()+Math.random(),type:t,attr:a});
+            }
+            renderTrain();
+            resetRules();
+        }
+
+        // 清空轨道
+        function clearTrack(){
+            trainQueue = [];
+            renderTrain();
+            resetRules();
+        }
+
+        // 绑定按钮事件
+        btnClear.onclick = clearTrack;
+        btnCheck.onclick = checkAllRules;
+        btnRandom.onclick = randomTrain;
+
+        // 启动
+        initDrag();
+        renderTrain();
+    </script>
+</body>
+</html>
